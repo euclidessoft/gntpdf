@@ -52,6 +52,7 @@
                         {{ message|trans }}
                     </div>
                 {% endfor %}
+               
 
                                 {% set inlist = [] %}
                                 {% for produit in retour %}
@@ -195,7 +196,8 @@
                                 <div class="center mt-3">
                                    <button id="avoirretour" class="btn btn-success-light me-3" onclick="validerRetourAvoir({{ commande.id }})"> Retour avec Avoir</button>
                                    <button id="simpleretour" class="btn btn-success me-3" onclick="validerRetour({{ commande.id }})"> Retour avec modification de facture</button>
-                                   <button id="simple" class="btn btn-success-light" onclick="validersimple({{ commande.id }})"> Retour Simple</button>
+                                   <button id="simple" class="btn btn-success-light me-3" onclick="validersimple({{ commande.id }})"> Retour Simple</button>
+                                   <button id="ug" class="btn btn-success" onclick="validerug({{ commande.id }})"> Retour UG</button>
                                 </div>
 
                             </div>
@@ -304,6 +306,30 @@
                 $.ajax({
                     type: "POST",
                     url: "{{ path('stock_retour_valider_simple') }}",
+                    data: {commande: commande},
+                    success: function (data) {
+                        if (data['id'] == 'ok') {
+                           document.location.href="{{ path('stock_ajust') }}";
+                        }
+                    },
+                    error: function () {
+                        alert("{{ 'La requête n\'a pas abouti'|trans }}");
+                    }
+                });
+            }
+        }
+
+        function validerug(commande) {
+           
+            if (confirm("{{ 'Voulez-vous confirmer un retour UG?'|trans }}")) {
+                 $("#valider2").html("<i class='fa-solid fa-spinner fa-spin-pulse'></i>");
+                 $("#valider2").addClass("disabled");
+                 
+                $("#ug").html("<i class='fa-solid fa-spinner fa-spin-pulse'></i>");
+                 $("#simple").addClass("disabled");
+                $.ajax({
+                    type: "POST",
+                    url: "{{ path('stock_retour_valider_ug') }}",
                     data: {commande: commande},
                     success: function (data) {
                         if (data['id'] == 'ok') {

@@ -41,6 +41,12 @@
                 {{ message|trans }}
             </div>
         {% endfor %}
+         {% for message in app.flashes('danger') %}
+                    <div role="alert" class="alert alert-danger alert-dismissible fade show radius-10 shadow-black">
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        {{ message|trans }}
+                    </div>
+                {% endfor %}
 {% if is_granted("ROLE_STOCK") or is_granted("ROLE_FINANCE") %}
  <a href="{{ path('stock_retour') }}" class="btn btn-green my-4">
             <i class="fa fa-plus"></i>

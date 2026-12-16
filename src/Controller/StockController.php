@@ -590,6 +590,7 @@ class StockController extends AbstractController
                     if($commandeProduit->getProduit()->getId() ==  $produit->getId() 
                         && $commandeProduit->getCommande()->getId() == $commande->getId()){
                         // modification de la commande
+                        $tamp = $commandeProduit->getQuantite();
                         $commandeProduit->setQuantitecommande($commandeProduit->getQuantite());
                         $commandeProduit->setQuantite($commandeProduit->getQuantite() - $prod['quantite']);
                         $prix = $commandeProduit->getSession();
@@ -603,7 +604,11 @@ class StockController extends AbstractController
                             $prelevementproduit = $montantproduit * 0.02;
                             // $commande->setAcompte($commande->getAcompte() - $prelevementproduit);
                         }
-                        $em->persist($commandeProduit);
+                        if($tamp - $prod['quantite'] == 0){
+                            $em->remove($commandeProduit);
+                        }else{
+                            $em->persist($commandeProduit);
+                        }
 
                         $montant = $montant + $montantproduit;
                         $tva += $tvaproduit;
@@ -784,6 +789,114 @@ class StockController extends AbstractController
             $this->addFlash('notice', 'Retour enregisté avec succès');
             $session->remove('retour');
                 saut:
+            $res['id'] = 'ok';
+            $response = new Response();
+            $response->headers->set('content-type', 'application/json');
+            $re = json_encode($res);
+            $response->setContent($re);
+            return $response;
+
+        } else {
+            $response = $this->redirectToRoute('security_logout');
+            $response->setSharedMaxAge(0);
+            $response->headers->addCacheControlDirective('no-cache', true);
+            $response->headers->addCacheControlDirective('no-store', true);
+            $response->headers->addCacheControlDirective('must-revalidate', true);
+            $response->setCache([
+                'max_age' => 0,
+                'private' => true,
+            ]);
+            return $response;
+        }
+    }
+
+     
+    #[Route("/Retour_ug/", name :"retour_valider_ug", methods : ["POST"]) ]
+    public function retour_ug(Request $request, SessionInterface $session): Response
+    {
+
+         if ($this->security->isGranted('ROLE_STOCK') || $this->security->isGranted('ROLE_FINANCE')) {
+            
+            $com = $request->get('commande');
+            $em = $this->entityManager;
+            $commande = $em->getRepository(Commande::class)->find($com); 
+           
+            $commandeProduits = $em->getRepository(CommandeProduit::class)->findBy(['commande' => $commande]);
+           
+            $commande->setRetour(true);
+            $em->persist($commande);
+            $produits = $session->get('retour', []);
+            $retour = new Retour();
+            $retour->setPharmacie($commande->getUser()->getPharmacie());
+            $em->persist($retour);
+            $retour->setCommande($commande);
+
+            
+            $approvisionner = new Approvisionner();
+            $approvisionner->setUser($this->getUser());
+            $approvisionner->setretour($retour);
+            $em->persist($approvisionner);
+            $montant = 0;
+            $tva = 0;
+            $prelevement = 0;
+            foreach ($produits as $prod) {
+                $produit = $em->getRepository(Produit::class)->find($prod['id']);
+                $tvaproduit = 0;
+                $prelevementproduit = 0;
+                $montantproduit = 0;
+                $prix = 0;
+                $prixpublic = 0;
+                foreach($commandeProduits as $commandeProduit){
+                    if($commandeProduit->getUg() < 1 || $commandeProduit->getUg() ==  null){
+                        // modification de la commande
+                        $this->addFlash('danger', 'Retour UG seulement');
+                        goto saut1;
+                       
+                    }
+                }
+                $retourproduit = new RetourProduit();
+                $retourproduit->setProduit($produit);
+                $retourproduit->setRetour($retour);
+                $retourproduit->setCommande($commande);
+                $retourproduit->setMotif($prod['motif']);
+                $retourproduit->setLot($prod['lot']);
+                $retourproduit->setPeremption(new \Datetime($prod['peremption']));
+                $retourproduit->setQuantite($prod['quantite']);
+                $retourproduit->setPrix($prix);
+                $retourproduit->setPrixpublic($prixpublic);
+                $tvaproduit != 0 ? $retourproduit->setTva($tvaproduit): $retourproduit->setTva(0);
+                
+            //      $quantite = $request->get('quantite');
+            // $lot = $request->get('lot');
+            // $peremption = $request->get('peremption');
+            // $id = $request->get('produit');
+            // $retour = $request->get('retour');
+            // $em = $this->entityManager;
+            // $produit = $em->getRepository(Produit::class)->find($id);
+            // $retour = $em->getRepository(RetourProduit::class)->findOneBy(['retour' => $retour, 'produit' => $produit, 'lot' => $lot]);
+            $retourproduit->setReapprovisionner(true);
+            $em->persist($retourproduit);
+            $approvisionnenment = new Approvisionnement($produit, $approvisionner, $prod['quantite'], null);
+            $approvisionnenment->setLot($prod['lot']);
+            $approvisionnenment->setPeremption(new \DateTime($prod['peremption']));
+            $stock = $em->getRepository(Stock::class)->findOneBy(['produit' => $produit, 'lot' => $prod['lot']]);
+            $stock == null ? $stock = new Stock($produit, $prod['lot'], $prod['peremption'], $prod['quantite']) : $stock->setQuantite($stock->getQuantite() + $prod['quantite']);
+            $em->persist($stock);
+            $produit->setStock($produit->getStock() + $prod['quantite']);
+            $em->persist($produit);
+            $em->persist($approvisionnenment);
+
+            // $em->flush();
+
+                // $em->persist($retourproduit);
+                $em->flush();
+
+            }
+            
+
+            $this->addFlash('notice', 'Retour enregisté avec succès');
+            $session->remove('retour');
+                saut1:
             $res['id'] = 'ok';
             $response = new Response();
             $response->headers->set('content-type', 'application/json');
