@@ -1032,7 +1032,7 @@ class LivrerController extends AbstractController
             // fin sms
             // $response = $this->redirectToRoute('livraison_index');
             suit:
-            $response = $this->redirectToRoute('livraison_historique_show_print', ['id' => $commande->getId()]);
+            $response = $this->redirectToRoute('livraison_historique_show_print', ['id' => $livrer->getId()]);
 
             $session->remove('traitement');
             $session->remove('livreur');
